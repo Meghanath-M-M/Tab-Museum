@@ -62,3 +62,12 @@ button:hover {
   text-align: center;
   min-height: 20px;
 }
+
+.privacy-note {
+  margin-top: 16px;
+  font-size: 0.85em;
+  line-height: 1.45;
+  color: #a8a8a8;
+  border-top: 1px solid #2e2e2e;
+  padding-top: 12px;
+}

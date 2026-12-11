@@ -10,8 +10,8 @@
 
 
 ### Team Members
-- Team Lead: Meghnath MM - government engineering college kozhikode
-- Member 2:  Ajay Pookodan - government engineering college kozhikode
+- Team Lead: Meghanath MM - Government Engineering College Kozhikode
+- Member 2: Ajay Pookodan - Government Engineering College Kozhikode
 
 ### Project Description
 It is museum of all tabs opened in chrome, Museum of Tabs turns your embarrassing browser history — abandoned tabs, half-read articles, forgotten clipboard text — into a pretentious art gallery exhibit, complete with gold frames and snobbish curator captions rating each one's "artistic value" and "significance." 
@@ -37,29 +37,28 @@ For Hardware:
 ### Implementation
 For Software: Chrome extension
 # Installation
-https://github.com/Meghanath-M-M/Useless_Project.git
+`https://github.com/Meghanath-M-M/Tab-Museum.git`
 To install this extension locally in your Chrome browser:
 
-Unzip this folder to a location on your computer.
-Open Google Chrome and type chrome://extensions/ into the URL bar.
-In the top right corner, toggle on Developer mode.
-Click the Load unpacked button in the top left.
-Select the folder you just unzipped (the one containing this README.md file).
+1. Clone or unzip this repository onto your computer.
+2. Open Google Chrome and type `chrome://extensions/` into the URL bar.
+3. In the top right corner, toggle on **Developer mode**.
+4. Click **Load unpacked** in the top left.
+5. Select the repository folder (the one containing this `README.md` file).
 
-# Run
- Setup Guide
-1. Get a Free Gemini API Key
-The AI Curator requires a Gemini API key to write its hilarious backstories for your tabs.
-
-Go to Google AI Studio and sign in with your Google account.
-Click the "Create API key" button in the top left.
-Copy the generated key.
-2. Configure the Extension
-Pin the Extension: Click the puzzle piece icon 🧩 in Chrome's top right toolbar and "pin" the Museum of Tabs icon so it's easily accessible.
-Add your API Key: Click the museum icon to open it. It will immediately prompt you for your key. Paste the key you copied and hit Enter.
-3. Usage & Features
-Explore: Scroll horizontally to walk through your open tabs and clipboard fragments.
-Trigger an Auction: Close a random tab in your browser, then open the museum and scroll to the final room to see it marked as "Sold at Auction"!
+# Setup & Usage Guide
+1. **Default Offline Curator (No API Key Needed)**
+   - The museum works immediately without any API key using domain-aware curator critiques (with local caching so exhibit scores stay consistent).
+2. **Optional Gemini AI Curator**
+   - Get a free key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+   - Open the extension's **Settings** page (via `chrome://extensions/` -> Details -> **Extension options**, or the **Settings** button inside the museum) and save your key locally (`chrome.storage.local`, sent only via the `x-goog-api-key` header).
+   - When entering the museum, check the opt-in box on the entrance screen to allow sending sanitized tab titles and URL paths (with query parameters stripped) to Gemini.
+3. **Explore & Interact**
+   - Press `Alt+Shift+M` or click the extension icon to open or focus the museum.
+   - Scroll horizontally with your mouse wheel, trackpad, or Left/Right arrow keys.
+   - Left-click any framed tab to jump back to the original Chrome tab; right-click for options (Visit Website, Copy URL, Save Framed Print, View Details).
+   - Copy text on websites to build a rolling **Copy-Pasted Regrets** history (secrets and password fields are automatically skipped).
+   - Close a tab and refresh or reopen the museum to see it marked **SOLD** in Room 4 — click it to reopen the saved URL.
 
 
 ### Project Documentation
@@ -70,8 +69,8 @@ The Problem (that doesn't exist): Your 47 open tabs and forgotten clipboard text
 The Solution (nobody asked for): Every tab becomes a framed "exhibit" with a fake title, medium, dramatic AI-written critique, and arbitrary "Artistic Value" score.
 Tech Stack:
 Vanilla HTML/CSS/JS — no frameworks
-Chrome Extension APIs (chrome.tabs, chrome.storage)
-Gemini API (via raw fetch(), no SDK)
+Chrome Extension APIs (`chrome.tabs`, `chrome.windows`, `chrome.storage.local`, content script clipboard listener)
+Gemini API (optional opt-in via `fetch()` with `x-goog-api-key` header)
 Google Fonts (Playfair Display, Roboto)
 Why it's useless (on purpose): Museum-level effort applied to something with zero real stakes — that mismatch is the whole joke.
 
@@ -86,22 +85,9 @@ welcome tab of tab museum
 <img width="1916" height="1015" alt="Screenshot 2026-09-12 050441" src="https://github.com/user-attachments/assets/33473c89-692d-47a9-bdf0-c0efc1105537" />
 Tabs opened in Chrome.
 
-# Diagrams
-none
-
-For Hardware:
-none
-
-### Project Demo
-# Video
-none
-
-# Additional Demos
-none
-
 ## Team Contributions
-- Meghnath MM - helped to integrate the project
-- Ajay Pookodan - helped in git,research
+- Meghanath MM - architecture, interactive gallery, tab lifecycle, and integration
+- Ajay Pookodan - Git workflow, research, and documentation
     
 ---
 Made with ❤️ at TinkerHub Useless Projects 

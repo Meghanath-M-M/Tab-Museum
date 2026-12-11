@@ -1,19 +1,36 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // Load saved key
-  chrome.storage.sync.get(['geminiApiKey'], (result) => {
-    if (result.geminiApiKey) {
-      document.getElementById('apiKey').value = result.geminiApiKey;
+  const apiKeyInput = document.getElementById('apiKey');
+  const statusEl = document.getElementById('status');
+
+  // Load saved key from local storage (migrating legacy sync storage if present)
+  chrome.storage.local.get(['geminiApiKey'], (localResult) => {
+    if (localResult?.geminiApiKey) {
+      apiKeyInput.value = localResult.geminiApiKey;
+      return;
+    }
+
+    if (chrome.storage.sync) {
+      chrome.storage.sync.get(['geminiApiKey'], (syncResult) => {
+        if (syncResult?.geminiApiKey) {
+          apiKeyInput.value = syncResult.geminiApiKey;
+          chrome.storage.local.set({ geminiApiKey: syncResult.geminiApiKey }, () => {
+            chrome.storage.sync.remove(['geminiApiKey']);
+          });
+        }
+      });
     }
   });
 
-  // Save key
+  // Save key locally without syncing across devices
   document.getElementById('saveBtn').addEventListener('click', () => {
-    const key = document.getElementById('apiKey').value.trim();
-    chrome.storage.sync.set({ geminiApiKey: key }, () => {
-      const status = document.getElementById('status');
-      status.textContent = 'Settings saved.';
+    const key = apiKeyInput.value.trim();
+    chrome.storage.local.set({ geminiApiKey: key }, () => {
+      if (chrome.storage.sync) {
+        chrome.storage.sync.remove(['geminiApiKey']);
+      }
+      statusEl.textContent = key ? 'Settings saved locally.' : 'API key cleared.';
       setTimeout(() => {
-        status.textContent = '';
+        statusEl.textContent = '';
       }, 2000);
     });
   });

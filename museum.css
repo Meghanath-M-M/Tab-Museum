@@ -76,6 +76,31 @@ body, html {
   font-style: italic;
 }
 
+.ai-opt-in {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 18px auto 0;
+  max-width: 480px;
+  text-align: left;
+  font-size: 0.9em;
+  color: #f0e68c;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 4px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.ai-opt-in.hidden {
+  display: none;
+}
+
+.ai-opt-in input {
+  margin-top: 3px;
+  accent-color: #d4af37;
+}
+
 /* Museum Gallery Background - Classic Museum Wall */
 #museum {
   position: absolute;
@@ -84,7 +109,7 @@ body, html {
   overflow-x: auto;
   overflow-y: hidden;
   display: flex;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   background: url('wall.jpg') repeat-x left center;
   background-size: auto 100vh;
   transition: opacity 1s;
@@ -100,6 +125,50 @@ body, html {
   transform: scale(0.96);
   transition: all 0.3s ease;
   pointer-events: none;
+}
+
+.gallery-controls {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 50;
+  display: flex;
+  gap: 10px;
+}
+
+.gallery-control-btn {
+  padding: 8px 14px;
+  background: rgba(24, 15, 9, 0.9);
+  color: #f0e68c;
+  border: 1px solid #b8860b;
+  border-radius: 3px;
+  font-family: 'Playfair Display', serif;
+  font-size: 0.82em;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.65);
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.gallery-control-btn:hover {
+  background: linear-gradient(to bottom, #d4af37, #8b6508);
+  color: #1a0f08;
+  transform: translateY(-1px);
+}
+
+.gallery-control-btn:focus-visible {
+  outline: 2px solid #f0e68c;
+  outline-offset: 2px;
+}
+
+.empty-gallery {
+  margin: auto;
+  text-align: center;
+  font-family: 'Playfair Display', serif;
+  font-size: 2em;
+  color: #d4af37;
+  text-shadow: 2px 2px 8px rgba(0,0,0,0.85);
 }
 
 .gallery-container {
@@ -283,6 +352,16 @@ body, html {
   outline-offset: 6px;
 }
 
+.artwork-frame.sold-exhibit:hover .hanging-sold-sign {
+  transform: scale(1.03) rotate(-1deg);
+  transition: transform 0.3s ease;
+}
+
+.artwork-frame.sold-exhibit:focus-visible {
+  outline: 3px solid #f0e68c;
+  outline-offset: 8px;
+}
+
 /* Inner Matting */
 .matting {
   padding: 30px;
@@ -374,6 +453,60 @@ body, html {
   min-height: 60px;
 }
 
+.exhibit-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.exhibit-badges:empty {
+  display: none;
+}
+
+.exhibit-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 0.68em;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+.exhibit-badge.forgery {
+  background: #8b1e1e;
+  color: #fff3e0;
+  border: 1px solid #4d0e0e;
+}
+
+.exhibit-badge.permanent {
+  background: #2b1d0e;
+  color: #f0e68c;
+  border: 1px solid #5a4211;
+}
+
+.loading-shimmer {
+  display: block;
+  width: 100%;
+  height: 48px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(61, 35, 20, 0.14) 25%,
+    rgba(255, 244, 204, 0.45) 50%,
+    rgba(61, 35, 20, 0.14) 75%
+  );
+  background-size: 200% 100%;
+  animation: placardShimmer 1.4s infinite linear;
+}
+
+@keyframes placardShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 .placard .scores {
   display: flex;
   justify-content: space-between;
@@ -440,7 +573,93 @@ body, html {
   transition: 0.2s;
 }
 
-#museum-context-menu button:hover {
+#museum-context-menu button:hover,
+#museum-context-menu button:focus-visible {
   background: rgba(212,175,55,0.2);
   padding-left: 18px;
+  outline: none;
+}
+
+/* In-Theme Toast & Details Plaque */
+.museum-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  z-index: 10000;
+  padding: 12px 22px;
+  background: linear-gradient(145deg, #2b1b10, #120b07);
+  color: #f0e68c;
+  border: 2px solid #d4af37;
+  border-radius: 4px;
+  font-family: 'Playfair Display', serif;
+  font-size: 0.95em;
+  letter-spacing: 0.5px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.museum-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#museum-details-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  padding: 20px;
+}
+
+#museum-details-modal.open {
+  display: flex;
+}
+
+.details-plaque {
+  max-width: 480px;
+  width: 100%;
+  padding: 28px;
+  background: linear-gradient(to bottom, #d4af37, #a57a1e);
+  color: #2a160a;
+  border: 3px solid #4d350c;
+  border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9), inset 0 0 12px rgba(255, 255, 255, 0.3);
+  font-family: 'Playfair Display', serif;
+}
+
+.details-plaque h2 {
+  margin: 0 0 14px;
+  font-size: 1.3em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+  padding-bottom: 8px;
+}
+
+.details-plaque p {
+  margin: 8px 0;
+  font-size: 0.95em;
+  word-break: break-word;
+}
+
+.details-close-btn {
+  margin-top: 16px;
+  padding: 9px 18px;
+  background: #24150c;
+  color: #f0e68c;
+  border: 1px solid #f0e68c;
+  border-radius: 3px;
+  font-family: 'Playfair Display', serif;
+  cursor: pointer;
+}
+
+.details-close-btn:hover,
+.details-close-btn:focus-visible {
+  background: #3d2415;
+  outline: 2px solid #24150c;
 }
