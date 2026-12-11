@@ -6,9 +6,79 @@ document.addEventListener('DOMContentLoaded', async () => {
   const template = document.getElementById('artwork-template');
   
   const curator = new Curator();
-  await curator.init();
+  const curatorReady = curator.init();
+
+  // Create custom antique artwork context menu
+  const contextMenu = document.createElement('div');
+  contextMenu.id = 'museum-context-menu';
+  contextMenu.innerHTML = `
+    <div class="menu-heading">ARTWORK OPTIONS</div>
+    <button type="button" data-action="visit">↗ Visit Website</button>
+    <button type="button" data-action="copy">◈ Copy URL</button>
+    <button type="button" data-action="details">ⓘ View Details</button>
+  `;
+  document.body.appendChild(contextMenu);
+
+  let activeContextExhibit = null;
+
+  function hideContextMenu() {
+    contextMenu.style.display = 'none';
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!contextMenu.contains(event.target)) {
+      hideContextMenu();
+    }
+  });
+
+  document.addEventListener('contextmenu', (event) => {
+    if (!event.target.closest?.('.artwork-frame.is-clickable')) {
+      hideContextMenu();
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      hideContextMenu();
+    }
+  });
+
+  museum.addEventListener('scroll', hideContextMenu);
+
+  contextMenu.addEventListener('click', async (event) => {
+    const actionBtn = event.target.closest?.('button[data-action]');
+    const action = actionBtn ? actionBtn.dataset.action : event.target.dataset?.action;
+    if (!action) return;
+
+    const tabId = Number(contextMenu.dataset.tabId);
+    const url = contextMenu.dataset.url || '';
+    const title = contextMenu.dataset.title || '';
+    const targetExhibit = activeContextExhibit || { tabId, content: url, title };
+
+    hideContextMenu();
+
+    if (action === 'visit') {
+      await navigateToTab(targetExhibit, { animate: false });
+    } else if (action === 'copy') {
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Artwork URL copied!');
+      } catch (err) {
+        console.error('Failed to copy artwork URL:', err);
+        alert('Unable to copy URL to clipboard.');
+      }
+    } else if (action === 'details') {
+      alert(
+        'ARTWORK DETAILS\n\n' +
+        'Title: ' + title +
+        '\nURL: ' + url +
+        '\nTab ID: ' + tabId
+      );
+    }
+  });
 
   enterBtn.addEventListener('click', async () => {
+    await curatorReady;
     entrance.classList.add('hidden');
     museum.classList.remove('hidden');
     
@@ -31,13 +101,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const tabs = await chrome.tabs.query({});
       tabs.forEach(tab => {
+        const tabUrl = tab.url || tab.pendingUrl;
         // Ignore the museum itself and internal system tabs
-        if (tab.url && !tab.url.startsWith('chrome://') && !tab.url.startsWith('chrome-extension://')) {
+        if (typeof tab.id === 'number' && tab.id >= 0 && tabUrl && !tabUrl.startsWith('chrome://') && !tabUrl.startsWith('chrome-extension://')) {
           exhibitionRooms[1].exhibits.push({
             type: 'Tab',
             tabId: tab.id,
             title: tab.title || 'Unknown Void',
-            content: tab.url,
+            content: tabUrl,
             medium: 'Hyperlink on Chromium Canvas, ' + new Date().getFullYear()
           });
         }
@@ -71,6 +142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           exhibitionRooms[3].exhibits.push({
             type: 'AuctionedTab',
             tabId: closedTab.id,
+            closedAt: closedTab.closedAt,
             title: closedTab.title,
             content: closedTab.url,
             medium: 'Acquired by Private Collector, ' + new Date(closedTab.closedAt).toLocaleDateString()
@@ -94,6 +166,53 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     renderExhibition(exhibitionRooms);
   });
+
+  function isSafeNavigableUrl(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'file:';
+    } catch {
+      return false;
+    }
+  }
+
+  async function navigateToTab(exhibit, { animate = true } = {}) {
+    if (!exhibit || typeof exhibit.tabId !== 'number' || exhibit.tabId < 0) return;
+
+    try {
+      // Verify the original Chrome tab still exists before starting exit transition
+      const targetTab = await chrome.tabs.get(exhibit.tabId);
+
+      if (animate && museum) {
+        museum.classList.add('leaving-museum');
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+
+      // Focus (and restore if minimized) the window containing that tab
+      if (chrome.windows && targetTab.windowId !== undefined && targetTab.windowId !== chrome.windows.WINDOW_ID_NONE) {
+        try {
+          const targetWindow = await chrome.windows.get(targetTab.windowId);
+          if (targetWindow.state === 'minimized') {
+            await chrome.windows.update(targetTab.windowId, { state: 'normal', focused: true });
+          } else {
+            await chrome.windows.update(targetTab.windowId, { focused: true });
+          }
+        } catch (winErr) {
+          console.warn('Unable to focus tab window:', winErr);
+        }
+      }
+
+      // Activate the original tab instead of creating a new one
+      await chrome.tabs.update(targetTab.id, { active: true });
+    } catch (error) {
+      console.error('Unable to open original tab:', error);
+      alert('This artwork is no longer available.');
+    } finally {
+      if (museum) {
+        museum.classList.remove('leaving-museum');
+      }
+    }
+  }
 
   function renderExhibition(rooms) {
     let roomCount = 1;
@@ -128,6 +247,66 @@ document.addEventListener('DOMContentLoaded', async () => {
           soldContainer.className = 'artwork-frame'; // Keep for spacing
           soldContainer.style.alignItems = 'center';
           soldContainer.style.justifyContent = 'center';
+          soldContainer.style.cursor = 'pointer';
+          soldContainer.style.transition = 'opacity 0.4s ease';
+          soldContainer.title = 'Click to reopen this lost artwork';
+          soldContainer.setAttribute('role', 'button');
+          soldContainer.setAttribute('tabindex', '0');
+          soldContainer.setAttribute('aria-label', `Reopen closed tab: ${exhibit.title}`);
+
+          let isReopening = false;
+          const reopenSoldArtwork = async () => {
+            if (isReopening) return;
+            if (!exhibit.content || exhibit.content === 'https://unknown.void' || !isSafeNavigableUrl(exhibit.content)) {
+              alert('This lost artwork cannot be recovered.');
+              return;
+            }
+
+            isReopening = true;
+            try {
+              // Open the saved website in a new tab
+              await chrome.tabs.create({
+                url: exhibit.content,
+                active: true
+              });
+
+              // Remove reopened artwork from auction collection and clean up stored metadata
+              const result = await chrome.storage.local.get(['auctioned_tabs']);
+              const updatedTabs = (result.auctioned_tabs || []).filter(tab => {
+                if (exhibit.closedAt !== undefined && tab.closedAt !== undefined) {
+                  return !(tab.id === exhibit.tabId && tab.closedAt === exhibit.closedAt);
+                }
+                return tab.id !== exhibit.tabId;
+              });
+
+              await chrome.storage.local.set({ auctioned_tabs: updatedTabs });
+              if (typeof exhibit.tabId === 'number') {
+                await chrome.storage.local.remove([
+                  `screenshot_${exhibit.tabId}`,
+                  `title_${exhibit.tabId}`,
+                  `url_${exhibit.tabId}`
+                ]);
+              }
+
+              soldContainer.style.opacity = '0';
+              soldContainer.style.pointerEvents = 'none';
+            } catch (error) {
+              isReopening = false;
+              console.error('Reopening failed:', error);
+            }
+          };
+
+          soldContainer.addEventListener('click', () => {
+            if (window.getSelection()?.toString()) return;
+            reopenSoldArtwork();
+          });
+
+          soldContainer.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              reopenSoldArtwork();
+            }
+          });
           
           // Construct the photorealistic CSS sign
           const signWrapper = document.createElement('div');
@@ -185,6 +364,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // NORMAL LOGIC FOR TABS, WELCOME, CLIPBOARD (Uses Gold Frame)
         const clone = template.content.cloneNode(true);
+        const artworkFrame = clone.querySelector('.artwork-frame');
+        const goldFrame = clone.querySelector('.gold-frame');
+        const placard = clone.querySelector('.placard');
         const artContent = clone.querySelector('.art-content');
         const title = clone.querySelector('.title');
         const medium = clone.querySelector('.medium');
@@ -197,6 +379,49 @@ document.addEventListener('DOMContentLoaded', async () => {
         medium.textContent = exhibit.medium;
 
         if (exhibit.type === 'Tab') {
+          artworkFrame.classList.add('tab-exhibit', 'is-clickable');
+          goldFrame.setAttribute('role', 'button');
+          goldFrame.setAttribute('tabindex', '0');
+          goldFrame.setAttribute('aria-label', `Switch to tab: ${exhibit.title}`);
+          goldFrame.title = `Click to visit this tab: ${exhibit.title}`;
+
+          goldFrame.addEventListener('click', () => {
+            hideContextMenu();
+            navigateToTab(exhibit);
+          });
+
+          placard.addEventListener('click', () => {
+            if (window.getSelection()?.toString()) return;
+            hideContextMenu();
+            navigateToTab(exhibit);
+          });
+
+          goldFrame.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              hideContextMenu();
+              navigateToTab(exhibit);
+            }
+          });
+
+          artworkFrame.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            contextMenu.style.display = 'block';
+
+            const x = Math.max(10, Math.min(event.clientX, window.innerWidth - 230));
+            const y = Math.max(10, Math.min(event.clientY, window.innerHeight - 180));
+
+            contextMenu.style.left = x + 'px';
+            contextMenu.style.top = y + 'px';
+
+            contextMenu.dataset.tabId = String(exhibit.tabId);
+            contextMenu.dataset.url = exhibit.content;
+            contextMenu.dataset.title = exhibit.title;
+            activeContextExhibit = exhibit;
+          });
+
           const key = `screenshot_${exhibit.tabId}`;
           chrome.storage.local.get([key], (result) => {
             artContent.innerHTML = '';
